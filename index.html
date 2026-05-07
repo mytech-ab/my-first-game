@@ -3,28 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Premium Bubble Shooter</title>
+    <title>Bubble Shooter Pro</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
     <div id="game-container">
-        <!-- Score Display -->
         <div class="ui-layer">
             <div class="score-box">Score: <span id="score-val">0</span></div>
         </div>
-
-        <!-- Game Canvas -->
         <canvas id="gameCanvas"></canvas>
-
-        <!-- Game Over Screen -->
         <div id="game-over">
-            <h1>KHEL KHATAM!</h1>
-            <p>Aapka Score: <span id="final-score">0</span></p>
-            <button class="btn" onclick="resetGame()">FIR SE KHELEIN</button>
+            <h1>GAME OVER</h1>
+            <p>Score: <span id="final-score">0</span></p>
+            <button class="btn" onclick="resetGame()">RETRY</button>
         </div>
     </div>
-
     <script src="script.js"></script>
 </body>
 </html>

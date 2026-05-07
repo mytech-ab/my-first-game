@@ -1,80 +1,219 @@
-body {
-    background: radial-gradient(circle, #1a1a2e 0%, #16213e 100%);
-    margin: 0;
-    overflow: hidden;
-    font-family: 'Segoe UI', sans-serif;
-    color: white;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 100vh;
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score-val');
+const finalScoreEl = document.getElementById('final-score');
+const gameOverScreen = document.getElementById('game-over');
+
+// Configuration
+const RADIUS = 18;
+const ROWS = 12;
+const COLS = 10;
+const COLORS = ['#FF3D00', '#00E676', '#2979FF', '#FFEA00', '#D500F9'];
+
+let score = 0;
+let grid = [];
+let currentBubble = null;
+let isShooting = false;
+let mouse = { x: 0, y: 0 };
+
+function init() {
+    canvas.width = COLS * RADIUS * 2 + RADIUS;
+    canvas.height = 600;
+    createGrid();
+    spawnBubble();
+    requestAnimationFrame(gameLoop);
 }
 
-#game-container {
-    position: relative;
-    box-shadow: 0 0 50px rgba(0,0,0,0.5);
-    border-radius: 20px;
-    overflow: hidden;
-    border: 4px solid #0f3460;
-    background: #0f3460;
+function createGrid() {
+    grid = [];
+    for (let r = 0; r < ROWS; r++) {
+        grid[r] = [];
+        for (let c = 0; c < COLS; c++) {
+            // Shuruat mein 5 rows bhari hui
+            if (r < 5) {
+                grid[r][c] = { color: COLORS[Math.floor(Math.random() * COLORS.length)], active: true };
+            } else {
+                grid[r][c] = { color: null, active: false };
+            }
+        }
+    }
 }
 
-canvas {
-    display: block;
-    background: linear-gradient(to bottom, #1a1a2e, #16213e);
-    cursor: crosshair;
+function spawnBubble() {
+    currentBubble = {
+        x: canvas.width / 2,
+        y: canvas.height - 40,
+        color: COLORS[Math.floor(Math.random() * COLORS.length)],
+        vx: 0,
+        vy: 0
+    };
+    isShooting = false;
 }
 
-.ui-layer {
-    position: absolute;
-    top: 20px;
-    left: 20px;
-    pointer-events: none;
+function getPos(r, c) {
+    let x = c * RADIUS * 2 + RADIUS + (r % 2 === 1 ? RADIUS : 0);
+    let y = r * RADIUS * 1.7 + RADIUS;
+    return { x, y };
 }
 
-.score-box {
-    background: rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(10px);
-    padding: 10px 20px;
-    border-radius: 15px;
-    border: 1px solid rgba(255,255,255,0.2);
-    font-size: 24px;
-    font-weight: bold;
-    color: #00E5FF;
+function drawBubble(x, y, color) {
+    ctx.beginPath();
+    ctx.arc(x, y, RADIUS - 2, 0, Math.PI * 2);
+    let grad = ctx.createRadialGradient(x - 5, y - 5, 2, x, y, RADIUS);
+    grad.addColorStop(0, 'white');
+    grad.addColorStop(1, color);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.closePath();
 }
 
-#game-over {
-    position: absolute;
-    inset: 0;
-    background: rgba(0,0,0,0.85);
-    display: none;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    z-index: 10;
-    backdrop-filter: blur(5px);
+function gameLoop() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // Draw Grid
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            if (grid[r][c].active) {
+                let pos = getPos(r, c);
+                drawBubble(pos.x, pos.y, grid[r][c].color);
+            }
+        }
+    }
+
+    if (currentBubble) {
+        if (isShooting) {
+            currentBubble.x += currentBubble.vx;
+            currentBubble.y += currentBubble.vy;
+
+            // Wall Bounce
+            if (currentBubble.x < RADIUS || currentBubble.x > canvas.width - RADIUS) currentBubble.vx *= -1;
+            
+            // Collision Detection
+            checkCollision();
+        } else {
+            // Draw Aim Line
+            ctx.beginPath();
+            ctx.moveTo(currentBubble.x, currentBubble.y);
+            ctx.lineTo(mouse.x, mouse.y);
+            ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+            ctx.setLineDash([5, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+        drawBubble(currentBubble.x, currentBubble.y, currentBubble.color);
+    }
+
+    requestAnimationFrame(gameLoop);
 }
 
-#game-over h1 {
-    font-size: 3rem;
-    margin-bottom: 10px;
-    color: #e94560;
+function checkCollision() {
+    // Top wall collision
+    if (currentBubble.y < RADIUS) {
+        snapToGrid();
+        return;
+    }
+
+    // Grid collision
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            if (grid[r][c].active) {
+                let pos = getPos(r, c);
+                let dist = Math.hypot(currentBubble.x - pos.x, currentBubble.y - pos.y);
+                if (dist < RADIUS * 1.5) {
+                    snapToGrid();
+                    return;
+                }
+            }
+        }
+    }
 }
 
-.btn {
-    background: linear-gradient(45deg, #e94560, #ff2e63);
-    color: white;
-    padding: 15px 40px;
-    border-radius: 30px;
-    font-size: 20px;
-    font-weight: bold;
-    cursor: pointer;
-    border: none;
-    transition: 0.2s;
-    margin-top: 20px;
+function snapToGrid() {
+    isShooting = false;
+    let bestR = Math.round((currentBubble.y - RADIUS) / (RADIUS * 1.7));
+    let bestC = Math.round((currentBubble.x - RADIUS - (bestR % 2 === 1 ? RADIUS : 0)) / (RADIUS * 2));
+
+    // Bounds checking
+    bestR = Math.max(0, Math.min(ROWS - 1, bestR));
+    bestC = Math.max(0, Math.min(COLS - 1, bestC));
+
+    grid[bestR][bestC] = { color: currentBubble.color, active: true };
+    
+    // Match check (Simplified logic)
+    handleMatches(bestR, bestC);
+    
+    if (bestR >= ROWS - 2) {
+        gameOver();
+    } else {
+        spawnBubble();
+    }
 }
 
-.btn:hover {
-    transform: scale(1.1);
-    box-shadow: 0 0 20px rgba(233, 69, 96, 0.6);
+function handleMatches(r, c) {
+    let targetColor = grid[r][c].color;
+    let matches = [[r, c]];
+    let stack = [[r, c]];
+    let visited = new Set();
+    visited.add(`${r},${c}`);
+
+    while (stack.length > 0) {
+        let [currR, currC] = stack.pop();
+        let neighbors = getNeighbors(currR, currC);
+        
+        neighbors.forEach(([nr, nc]) => {
+            if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+                if (grid[nr][nc].active && grid[nr][nc].color === targetColor && !visited.has(`${nr},${nc}`)) {
+                    visited.add(`${nr},${nc}`);
+                    matches.push([nr, nc]);
+                    stack.push([nr, nc]);
+                }
+            }
+        });
+    }
+
+    if (matches.length >= 3) {
+        matches.forEach(([mr, mc]) => {
+            grid[mr][mc].active = false;
+            score += 10;
+        });
+        scoreEl.innerText = score;
+    }
 }
+
+function getNeighbors(r, c) {
+    let offset = r % 2 === 1 ? 1 : 0;
+    if (r % 2 === 0) {
+        return [[r, c-1], [r, c+1], [r-1, c-1], [r-1, c], [r+1, c-1], [r+1, c]];
+    } else {
+        return [[r, c-1], [r, c+1], [r-1, c], [r-1, c+1], [r+1, c], [r+1, c+1]];
+    }
+}
+
+canvas.addEventListener('mousemove', (e) => {
+    let rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+});
+
+canvas.addEventListener('click', () => {
+    if (isShooting) return;
+    let angle = Math.atan2(mouse.y - currentBubble.y, mouse.x - currentBubble.x);
+    currentBubble.vx = Math.cos(angle) * 8;
+    currentBubble.vy = Math.sin(angle) * 8;
+    isShooting = true;
+});
+
+function gameOver() {
+    finalScoreEl.innerText = score;
+    gameOverScreen.style.display = 'flex';
+}
+
+function resetGame() {
+    score = 0;
+    scoreEl.innerText = 0;
+    gameOverScreen.style.display = 'none';
+    createGrid();
+    spawnBubble();
+}
+
+init();
